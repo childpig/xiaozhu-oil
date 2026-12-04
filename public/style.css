@@ -98,7 +98,7 @@ body {
 
 /* ---------- 费用页头部（浅色） ---------- */
 .fee-header {
-  background: #fafbfc; padding: calc(env(safe-area-inset-top) + 16px) 18px 16px;
+  background: var(--bg); padding: calc(env(safe-area-inset-top) + 16px) 18px 16px;
 }
 .fee-top { display: flex; align-items: center; justify-content: space-between; }
 .car-switch.dark { color: var(--text); margin-top: 0; font-size: 21px; }
@@ -200,7 +200,7 @@ body {
 .version { text-align: center; color: #bbb; font-size: 12px; margin-top: 24px; }
 
 /* ---------- 详单页（仿 APP 时间轴） ---------- */
-.detail-header { background: #fff; padding: calc(env(safe-area-inset-top) + 12px) 16px 0; }
+.detail-header { background: var(--bg); padding: calc(env(safe-area-inset-top) + 12px) 16px 0; }
 .detail-title-row { display: flex; align-items: center; justify-content: space-between; height: 42px; }
 .detail-back {
   background: none; border: 0; font-size: 36px; line-height: 1; color: #222;
@@ -214,8 +214,11 @@ body {
 .detail-title-actions { display: flex; align-items: center; gap: 12px; }
 .detail-collapse {
   width: 34px; height: 34px; border: 0; border-radius: 9px;
-  background: #eef1f4; color: #555; font-size: 19px; cursor: pointer;
+  background: #e4e8ed; color: #43494f; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
 }
+.detail-collapse svg { width: 18px; height: 18px; }
+.detail-collapse.collapsed svg { transform: rotate(180deg); }
 .detail-add {
   width: 40px; height: 40px; border: 0; border-radius: 11px;
   background: var(--green); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer;
@@ -261,15 +264,15 @@ body {
   background: #fff; border: 1px solid #e6e8eb; border-radius: 7px;
   padding: 13px 14px 11px; box-shadow: 0 1px 3px rgba(0,0,0,.025);
 }
-.tl-top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 11px; }
+.tl-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 11px; }
 .tl-date { font-size: 18px; font-weight: 700; letter-spacing: .2px; }
 .tl-date .year { font-size: 12px; color: #999; font-weight: 400; margin-right: 2px; }
-.tl-cspt { font-size: 16px; font-weight: 700; margin-left: 8px; white-space: nowrap; }
+.tl-cspt { font-size: 18px; font-weight: 700; margin-left: 8px; white-space: nowrap; }
 .tl-cspt.red { color: var(--red); }
 .tl-cspt.green { color: var(--green-deep); }
 .tl-cspt .u { font-size: 12px; font-weight: 400; color: #999; }
 .tl-odo { font-size: 18px; font-weight: 700; white-space: nowrap; }
-.tl-odo .u { font-size: 12px; font-weight: 400; color: #333; }
+.tl-odo .u { font-size: 12px; font-weight: 400; color: #999; }
 .tl-arrow { font-size: 12px; margin-left: 3px; color: #333; }
 .tl-row { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; color: #343a40; margin-bottom: 9px; }
 .tl-row .liters { color: #343a40; font-weight: 400; }
