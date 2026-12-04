@@ -27,17 +27,6 @@
   <!-- ===== 油耗页 ===== -->
   <section id="page-oil" class="page active">
     <div class="oil-header">
-      <div class="oil-header-top">
-        <div class="header-actions">
-          <button class="hicon" id="notifyBtn" title="提醒" aria-label="提醒">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9z"/><path d="M10 21h4"/></svg>
-          </button>
-          <button class="hicon" id="oilDetailBtn" title="详单" aria-label="详单">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
-            <span class="hlabel">详单</span>
-          </button>
-        </div>
-      </div>
       <button class="car-switch" id="carSwitchBtn">
         <span id="oilCarName">我的车</span><span class="caret">▾</span>
       </button>
@@ -212,13 +201,44 @@
     <div id="feeMonthlySummary" class="summary-list"></div>
   </section>
 
-  <!-- ===== 加油记录页（详单） ===== -->
+  <!-- ===== 详单页（仿 APP 时间轴） ===== -->
   <section id="page-records" class="page">
-    <div class="page-header">
-      <h2>加油详单</h2>
-      <span id="recordCount" class="count-badge">0 条</span>
+    <div class="detail-header">
+      <div class="detail-title-row">
+        <button class="detail-back" id="detailBackBtn" aria-label="返回">‹</button>
+        <button class="detail-car" id="detailCarBtn"><span id="detailCarName">我的车</span><span class="caret">▾</span></button>
+        <div class="detail-title-actions">
+          <button class="detail-collapse" id="detailCollapseBtn" aria-label="折叠汇总">⌃</button>
+          <button class="detail-add" id="detailAddBtn" aria-label="记一笔"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+      </div>
+      <div class="detail-filter-row">
+        <button class="detail-filter" id="detailFilterBtn" data-detail-filter><span id="detailFilterLabel">全部</span><span class="caret">▾</span></button>
+      </div>
+      <div class="detail-summary" id="detailSummary">
+        <div class="sum-cell">
+          <div class="sum-label">累计花费</div>
+          <div class="sum-num green" id="detailTotalFee">--</div>
+          <div class="sum-unit">元</div>
+        </div>
+        <div class="sum-cell">
+          <div class="sum-label">平均油耗</div>
+          <div class="sum-num" id="detailAvgCspt">--</div>
+          <div class="sum-unit">升/百公里</div>
+        </div>
+        <div class="sum-cell">
+          <div class="sum-label">累计行程</div>
+          <div class="sum-num" id="detailTotalKm">--</div>
+          <div class="sum-unit">公里</div>
+        </div>
+        <div class="sum-cell">
+          <div class="sum-label">加油次数</div>
+          <div class="sum-num" id="detailCount">--</div>
+          <div class="sum-unit">次</div>
+        </div>
+      </div>
     </div>
-    <div class="record-list full" id="allRecords"></div>
+    <div class="detail-timeline" id="allRecords"></div>
   </section>
 
   <!-- ===== 我的页 ===== -->
@@ -256,7 +276,7 @@
       <span class="add-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span>记一笔</span>
     </button>
     <button class="tab" data-page="records">
-      <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><span>记录</span>
+      <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><span>详单</span>
     </button>
     <button class="tab" data-page="me">
       <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.3"/><circle cx="18" cy="6" r="2.3"/><circle cx="12" cy="12.8" r="7.2"/><circle cx="9.4" cy="11.5" r="0.9" fill="currentColor" stroke="none"/><circle cx="14.6" cy="11.5" r="0.9" fill="currentColor" stroke="none"/><path d="M10.2 15.2c.7.8 2.9.8 3.6 0"/></svg></span><span>我的</span>
