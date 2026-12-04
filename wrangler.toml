@@ -1,5 +1,10 @@
 name = "xiaozhu-oil"
 compatibility_date = "2026-12-04"
+pages_build_output_dir = "public"
+
+[[kv_namespaces]]
+binding = "OIL_DB"
+id = "8ce26730faf4426f9a380c1765ae4d8c"
 
 # 注意：访问密码 SITE_PASSWORD 通过 Cloudflare 面板/API 以 secret_text 设置，
 # 不写在这里。wrangler.toml 中的 [vars] 会成为唯一配置源并覆盖面板环境变量。
