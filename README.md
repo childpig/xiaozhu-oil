@@ -2,6 +2,10 @@
 
 仿照小熊油耗做的手机网页版油耗记录工具。数据保存在 Cloudflare KV，通过环境变量设置访问密码。
 
+**在线地址：https://xiaozhu-oil.pages.dev**（密码见站点管理员）
+
+源码：https://github.com/childpig/xiaozhu-oil
+
 ## 功能
 
 - 加油记录：日期、里程表、加油量、单价、金额、实付、备注
