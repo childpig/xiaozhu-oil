@@ -328,6 +328,23 @@ body {
 }
 .form-row input:focus { border-color: var(--blue); background: #fff; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* 记一笔：加满 / 亮灯 二选一胶囊（仿 APP） */
+.fill-warn {
+  background: #fff3cd; color: #8a6d1b; border-radius: 10px;
+  padding: 10px 12px; font-size: 13px; text-align: center; margin: 2px 0 14px;
+}
+.help-q {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 50%; background: #c9cdd2;
+  color: #fff; font-size: 11px; line-height: 1; vertical-align: 1px; cursor: pointer;
+}
+.choice-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.choice-btn {
+  border: 1px solid #e2e5e9; background: #fff; color: #606670;
+  border-radius: 10px; padding: 11px 0; font-size: 15px; cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.choice-btn.selected { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
 .calc-preview {
   background: #eef7ff; color: var(--blue-deep); border-radius: 10px;
   padding: 12px; font-size: 13px; text-align: center; margin-bottom: 16px;
