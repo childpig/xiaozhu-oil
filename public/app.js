@@ -394,10 +394,76 @@ function exportData() {
   toast('已导出');
 }
 
+// 解析 CSV（支持小熊油耗导出格式），返回 { car, records }
+function parseBearCsv(text) {
+  // 去 BOM 与统一换行
+  text = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const lines = text.split('\n').filter(l => l.trim());
+  if (lines.length < 2) throw new Error('CSV 内容为空');
+  const parseLine = (line) => {
+    const out = []; let cur = '', quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (c === '"') {
+        if (quoted && line[i + 1] === '"') { cur += '"'; i++; }
+        else quoted = !quoted;
+      } else if (c === ',' && !quoted) { out.push(cur); cur = ''; }
+      else cur += c;
+    }
+    out.push(cur);
+    return out;
+  };
+  const head = parseLine(lines[0]).map(h => h.trim());
+  // 表头别名映射：优先小熊油耗中文字段，兼容英文
+  const aliases = {
+    date: ['加油时间', '日期', 'date', 'time'],
+    odometer: ['里程表(km)', '里程表', '里程', 'odometer', 'mileage'],
+    liters: ['加油量(L)', '加油量', 'liters', 'volume'],
+    price: ['单价(元/L)', '单价', 'price'],
+    amount: ['金额(元)', '金额', 'amount'],
+    paid: ['实付(元)', '实付', 'paid'],
+    distance: ['行驶距离(km)', '行驶距离', 'distance'],
+    cspt: ['油耗(L/100km)', '油耗', 'cspt', 'fuel'],
+    remark: ['备注', 'remark', 'note'],
+  };
+  const idx = {};
+  for (const [key, names] of Object.entries(aliases)) {
+    idx[key] = head.findIndex(h => names.some(n => h === n || h.toLowerCase() === n.toLowerCase().trim()));
+  }
+  if (idx.date < 0) throw new Error('CSV 缺少「加油时间」列');
+  const toNum = (v) => { const n = Number((v || '').trim()); return isFinite(n) ? n : 0; };
+  const cleanRemark = (v) => {
+    const s = (v || '').trim().replace(/\\+$/, '').trim();
+    return s === '-' || s === 'NULL' || s === 'null' ? '' : s;
+  };
+  const records = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = parseLine(lines[i]);
+    const get = (k) => idx[k] >= 0 ? (cols[idx[k]] || '').trim() : '';
+    if (!get('date')) continue;
+    const cspt = toNum(get('cspt'));
+    records.push({
+      id: uid(),
+      date: get('date'),
+      odometer: toNum(get('odometer')),
+      liters: toNum(get('liters')),
+      price: toNum(get('price')),
+      amount: toNum(get('amount')),
+      paid: toNum(get('paid')),
+      distance: toNum(get('distance')),
+      cspt: cspt > 0 ? cspt : null,
+      remark: cleanRemark(get('remark')),
+    });
+  }
+  if (!records.length) throw new Error('CSV 中没有有效记录');
+  return { records, car: {} };
+}
+
 async function importData(file) {
   try {
-    const text = await file.text();
-    const obj = JSON.parse(text);
+    let text = await file.text();
+    const isCsv = /\.csv$/i.test(file.name) || !/^\s*[{[]/.test(text);
+    const obj = isCsv ? parseBearCsv(text) : JSON.parse(text);
     if (!obj.records || !Array.isArray(obj.records)) throw new Error('文件格式不正确');
     if (!confirm(`将导入 ${obj.records.length} 条记录，覆盖当前数据，确定吗？`)) return;
     DATA = {
