@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#ff8c42">
+<meta name="theme-color" content="#2b9bf0">
 <title>小猪油耗</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,7 +12,7 @@
 <!-- 登录页 -->
 <div id="loginPage" class="login-page">
   <div class="login-box">
-    <div class="login-logo">⛽</div>
+    <div class="login-logo">🐷</div>
     <h1>小猪油耗</h1>
     <p class="login-sub">记录每一程，算清每一升</p>
     <input type="password" id="passwordInput" placeholder="请输入访问密码" autocomplete="current-password">
@@ -23,104 +23,222 @@
 
 <!-- 主应用 -->
 <div id="app" class="app hidden">
-  <header class="topbar">
-    <div class="topbar-left">
-      <span class="logo-icon">⛽</span>
-      <span class="app-name">小猪油耗</span>
-    </div>
-    <button id="settingsBtn" class="icon-btn" title="设置">⚙</button>
-  </header>
 
-  <!-- 首页 -->
-  <section id="page-home" class="page active">
-    <div class="car-card">
-      <div class="car-card-row">
-        <div>
-          <div id="carName" class="car-name">我的车</div>
-          <div id="carModel" class="car-model">未设置车型</div>
-        </div>
-        <div class="odometer-box">
-          <div class="odometer-label">当前里程</div>
-          <div id="odometer" class="odometer">--</div>
-          <div class="odometer-unit">km</div>
+  <!-- ===== 油耗页 ===== -->
+  <section id="page-oil" class="page active">
+    <div class="oil-header">
+      <div class="oil-header-top">
+        <div class="location"><span class="pin">📍</span>北京市 <span class="chev">›</span></div>
+        <div class="header-actions">
+          <button class="hicon" id="notifyBtn" title="提醒">🔔</button>
+          <button class="hicon" id="oilDetailBtn" title="详单">▤<span class="hlabel">详单</span></button>
         </div>
       </div>
+      <button class="car-switch" id="carSwitchBtn">
+        <span id="oilCarName">我的车</span><span class="caret">▾</span>
+      </button>
+      <div id="oilCarModel" class="oil-car-model">未设置车型</div>
     </div>
 
-    <div class="stat-grid">
-      <div class="stat-card highlight">
-        <div class="stat-label">最新油耗</div>
-        <div class="stat-value"><span id="latestCspt">--</span><small>L/100km</small></div>
+    <!-- 最新油耗 -->
+    <div class="latest-card">
+      <div class="latest-top">
+        <span class="latest-title">最新油耗 <span class="soft-arrow">›</span></span>
+        <span class="latest-flag"></span>
       </div>
-      <div class="stat-card">
-        <div class="stat-label">平均油耗</div>
-        <div class="stat-value"><span id="avgCspt">--</span><small>L/100km</small></div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">累计里程</div>
-        <div class="stat-value"><span id="totalKm">--</span><small>km</small></div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">累计油费</div>
-        <div class="stat-value"><span id="totalFee">--</span><small>元</small></div>
+      <div class="latest-body">
+        <div class="latest-value-wrap">
+          <span id="latestCspt" class="latest-value">--</span>
+          <span class="latest-unit">升/百公里</span>
+        </div>
+        <div class="stars" id="latestStars">⭐⭐⭐⭐⭐</div>
       </div>
     </div>
 
+    <!-- 统计卡片 -->
+    <div class="card stats-card">
+      <div class="card-head">
+        <span class="card-title">统计</span>
+        <span class="period">一年 <span class="swap">⇄</span></span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-cell">
+          <div class="stat-label">平均油耗 <span class="q">?</span></div>
+          <div id="avgCspt" class="stat-num blue">--</div>
+          <div class="stat-unit">升/百公里</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">平均行程</div>
+          <div id="avgTrip" class="stat-num">--</div>
+          <div class="stat-unit">公里/天</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">平均油费</div>
+          <div id="avgFeePerKm" class="stat-num blue">--</div>
+          <div class="stat-unit">元/公里</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">统计里程 <span class="q">?</span></div>
+          <div id="totalKm" class="stat-num">--</div>
+          <div class="stat-unit">公里</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">累计油费</div>
+          <div id="totalFee" class="stat-num">--</div>
+          <div class="stat-unit">元</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">累计优惠 <span class="q">?</span></div>
+          <div id="totalDiscount" class="stat-num">0</div>
+          <div class="stat-unit">元</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 油耗变化趋势 -->
+    <div class="card chart-card">
+      <div class="card-head">
+        <span class="card-title bar">油耗变化趋势</span>
+        <span class="period">一年 <span class="swap">⇄</span></span>
+      </div>
+      <div id="oilTrendChart" class="chart-box"></div>
+      <div class="chart-legend">
+        <span><i class="dot green"></i>油耗</span>
+        <span><i class="dash red"></i>平均线</span>
+      </div>
+    </div>
+
+    <!-- 油费月度统计 -->
+    <div class="card chart-card">
+      <div class="card-head">
+        <span class="card-title bar">油费月度统计</span>
+        <span class="period">近三年 <span class="swap">⇄</span></span>
+      </div>
+      <div id="oilFeeChart" class="chart-box"></div>
+    </div>
+
+    <!-- 最近记录 -->
     <div class="section-title">
       <span>最近记录</span>
-      <button id="viewAllBtn" class="link-btn">查看全部 →</button>
+      <button id="viewAllBtn" class="link-btn">详单 →</button>
     </div>
     <div id="recentList" class="record-list"></div>
   </section>
 
-  <!-- 记录页 -->
+  <!-- ===== 费用页 ===== -->
+  <section id="page-fee" class="page">
+    <div class="fee-header">
+      <div class="fee-top">
+        <button class="car-switch dark" id="feeCarSwitchBtn"><span id="feeCarName">我的车</span><span class="caret">▾</span></button>
+        <div class="header-actions">
+          <button class="hicon dark" id="shareBtn" title="分享">⤴<span class="hlabel">分享</span></button>
+          <button class="hicon dark" id="feeDetailBtn" title="详单">▤<span class="hlabel">详单</span></button>
+        </div>
+      </div>
+      <div class="companion">爱车已相伴 <span id="companionDays">--</span></div>
+    </div>
+
+    <!-- 费用统计 -->
+    <div class="card stats-card">
+      <div class="card-head">
+        <span class="card-title">统计</span>
+        <span class="period">一年 <span class="swap">⇄</span></span>
+      </div>
+      <div class="stats-grid fee-grid">
+        <div class="stat-cell">
+          <div class="stat-label">总支出 <span class="q">?</span></div>
+          <div id="feeTotal" class="stat-num red">--</div>
+          <div class="stat-unit">元</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">油费总计</div>
+          <div id="feeOilTotal" class="stat-num">--</div>
+          <div class="stat-unit">元</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">支出总计</div>
+          <div id="feeExpenseTotal" class="stat-num">0.0</div>
+          <div class="stat-unit">元</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">支出/公里 <span class="q">?</span></div>
+          <div id="feePerKm" class="stat-num">--</div>
+          <div class="stat-unit">元</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">油费/公里 <span class="q">?</span></div>
+          <div id="feeOilPerKm" class="stat-num">--</div>
+          <div class="stat-unit">元</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">成本/天 <span class="q">?</span></div>
+          <div id="feePerDay" class="stat-num">--</div>
+          <div class="stat-unit">元</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 支出月度统计 -->
+    <div class="card chart-card">
+      <div class="card-head">
+        <span class="card-title bar">支出月度统计(自然月) <span class="q">?</span></span>
+        <span class="period">一年 <span class="swap">⇄</span></span>
+      </div>
+      <div id="feeMonthChart" class="chart-box"></div>
+      <div class="chart-legend"><span><i class="dot blue"></i>油费</span></div>
+    </div>
+
+    <!-- 费用构成统计 -->
+    <div class="card chart-card">
+      <div class="card-head">
+        <span class="card-title bar">费用构成统计 <span class="q">?</span></span>
+        <span class="period">一年 <span class="swap">⇄</span></span>
+      </div>
+      <div id="feeDonutChart" class="chart-box"></div>
+    </div>
+
+    <!-- 按月汇总 -->
+    <div class="section-title"><span>按月汇总</span></div>
+    <div id="feeMonthlySummary" class="summary-list"></div>
+  </section>
+
+  <!-- ===== 加油记录页（详单） ===== -->
   <section id="page-records" class="page">
     <div class="page-header">
-      <h2>加油记录</h2>
+      <h2>加油详单</h2>
       <span id="recordCount" class="count-badge">0 条</span>
     </div>
     <div class="record-list full" id="allRecords"></div>
   </section>
 
-  <!-- 统计页 -->
-  <section id="page-stats" class="page">
-    <div class="page-header"><h2>统计</h2></div>
-    <div class="chart-card">
-      <div class="chart-title">油耗趋势 <span id="chartRange"></span></div>
-      <div id="chart" class="chart"></div>
+  <!-- ===== 优惠加油页（占位说明） ===== -->
+  <section id="page-discount" class="page">
+    <div class="page-header"><h2>优惠加油</h2></div>
+    <div class="card placeholder-card">
+      <div class="placeholder-icon">⛽</div>
+      <div class="placeholder-title">发现附近优惠加油站</div>
+      <div class="placeholder-desc">该功能需要接入第三方加油服务，<br>本站为个人使用版本，暂未开放。</div>
     </div>
-    <div class="section-title"><span>按月汇总</span></div>
-    <div id="monthlySummary" class="summary-list"></div>
   </section>
 
-  <!-- 我的页 -->
+  <!-- ===== 我的页 ===== -->
   <section id="page-me" class="page">
     <div class="page-header"><h2>我的</h2></div>
     <div class="menu-list">
       <button class="menu-item" id="carSettingsBtn">
-        <span class="menu-icon">🚗</span>
-        <span class="menu-text">车辆信息</span>
-        <span class="menu-arrow">›</span>
+        <span class="menu-icon">🚗</span><span class="menu-text">车辆信息</span><span class="menu-arrow">›</span>
       </button>
       <button class="menu-item" id="exportBtn">
-        <span class="menu-icon">📤</span>
-        <span class="menu-text">导出数据</span>
-        <span class="menu-arrow">›</span>
+        <span class="menu-icon">📤</span><span class="menu-text">导出数据</span><span class="menu-arrow">›</span>
       </button>
       <button class="menu-item" id="importBtn">
-        <span class="menu-icon">📥</span>
-        <span class="menu-text">导入数据</span>
-        <span class="menu-arrow">›</span>
+        <span class="menu-icon">📥</span><span class="menu-text">导入数据</span><span class="menu-arrow">›</span>
       </button>
       <button class="menu-item" id="changePwdHint">
-        <span class="menu-icon">🔒</span>
-        <span class="menu-text">修改密码</span>
-        <span class="menu-desc">在 Cloudflare 环境变量设置</span>
+        <span class="menu-icon">🔒</span><span class="menu-text">修改密码</span><span class="menu-desc">在 Cloudflare 环境变量设置</span>
       </button>
       <button class="menu-item" id="logoutBtn">
-        <span class="menu-icon">🚪</span>
-        <span class="menu-text">退出登录</span>
-        <span class="menu-arrow">›</span>
+        <span class="menu-icon">🚪</span><span class="menu-text">退出登录</span><span class="menu-arrow">›</span>
       </button>
     </div>
     <p class="version">小猪油耗 v1.0 · 数据保存在 Cloudflare KV</p>
@@ -128,11 +246,21 @@
 
   <!-- 底部导航 -->
   <nav class="tabbar">
-    <button class="tab active" data-page="home"><span class="tab-icon">🏠</span><span>首页</span></button>
-    <button class="tab" data-page="stats"><span class="tab-icon">📊</span><span>统计</span></button>
-    <button class="tab tab-add" data-action="add"><span class="add-circle">＋</span><span>记一笔</span></button>
-    <button class="tab" data-page="records"><span class="tab-icon">📋</span><span>记录</span></button>
-    <button class="tab" data-page="me"><span class="tab-icon">👤</span><span>我的</span></button>
+    <button class="tab active" data-page="oil">
+      <span class="tab-icon icon-drop">💧</span><span>油耗</span>
+    </button>
+    <button class="tab" data-page="fee">
+      <span class="tab-icon icon-wallet">👛</span><span>费用</span>
+    </button>
+    <button class="tab tab-add" data-action="add">
+      <span class="add-circle">＋</span><span>记一笔</span>
+    </button>
+    <button class="tab" data-page="discount">
+      <span class="tab-icon">⛽</span><span>优惠加油</span>
+    </button>
+    <button class="tab" data-page="me">
+      <span class="tab-icon icon-pig">🐷</span><span>我的</span>
+    </button>
   </nav>
 </div>
 
@@ -155,29 +283,14 @@
         <input type="number" id="fOdometer" step="1" min="0" placeholder="如 36344" required>
       </div>
       <div class="form-row two-col">
-        <div>
-          <label>加油量 (L)</label>
-          <input type="number" id="fLiters" step="0.01" min="0" placeholder="如 24.24" required>
-        </div>
-        <div>
-          <label>单价 (元/L)</label>
-          <input type="number" id="fPrice" step="0.01" min="0" placeholder="如 8.25" required>
-        </div>
+        <div><label>加油量 (L)</label><input type="number" id="fLiters" step="0.01" min="0" placeholder="如 24.24" required></div>
+        <div><label>单价 (元/L)</label><input type="number" id="fPrice" step="0.01" min="0" placeholder="如 8.25" required></div>
       </div>
       <div class="form-row two-col">
-        <div>
-          <label>金额 (元)</label>
-          <input type="number" id="fAmount" step="0.01" min="0" placeholder="自动计算">
-        </div>
-        <div>
-          <label>实付 (元)</label>
-          <input type="number" id="fPaid" step="0.01" min="0" placeholder="同金额">
-        </div>
+        <div><label>金额 (元)</label><input type="number" id="fAmount" step="0.01" min="0" placeholder="自动计算"></div>
+        <div><label>实付 (元)</label><input type="number" id="fPaid" step="0.01" min="0" placeholder="同金额"></div>
       </div>
-      <div class="form-row">
-        <label>备注</label>
-        <input type="text" id="fRemark" placeholder="选填，如加油站">
-      </div>
+      <div class="form-row"><label>备注</label><input type="text" id="fRemark" placeholder="选填，如加油站"></div>
       <div class="calc-preview" id="calcPreview">填完加油量和单价后自动计算</div>
       <div class="modal-actions">
         <button type="button" class="btn-ghost" data-close="recordModal">取消</button>
@@ -192,27 +305,12 @@
 <div id="carModal" class="modal hidden">
   <div class="modal-mask" data-close="carModal"></div>
   <div class="modal-content">
-    <div class="modal-header">
-      <h3>车辆信息</h3>
-      <button class="close-btn" data-close="carModal">×</button>
-    </div>
+    <div class="modal-header"><h3>车辆信息</h3><button class="close-btn" data-close="carModal">×</button></div>
     <form id="carForm">
-      <div class="form-row">
-        <label>车辆名称</label>
-        <input type="text" id="cName" placeholder="如 远景">
-      </div>
-      <div class="form-row">
-        <label>车型</label>
-        <input type="text" id="cModel" placeholder="如 2019款 1.5L CVT">
-      </div>
-      <div class="form-row">
-        <label>车牌号</label>
-        <input type="text" id="cPlate" placeholder="选填">
-      </div>
-      <div class="form-row">
-        <label>初始里程 (km)</label>
-        <input type="number" id="cInitial" step="1" min="0" placeholder="0">
-      </div>
+      <div class="form-row"><label>车辆名称</label><input type="text" id="cName" placeholder="如 远景"></div>
+      <div class="form-row"><label>车型</label><input type="text" id="cModel" placeholder="如 2019款 1.5L CVT"></div>
+      <div class="form-row"><label>车牌号</label><input type="text" id="cPlate" placeholder="选填"></div>
+      <div class="form-row"><label>初始里程 (km)</label><input type="number" id="cInitial" step="1" min="0" placeholder="0"></div>
       <div class="modal-actions">
         <button type="button" class="btn-ghost" data-close="carModal">取消</button>
         <button type="submit" class="btn-primary">保存</button>
@@ -221,10 +319,7 @@
   </div>
 </div>
 
-<!-- 导入文件 -->
 <input type="file" id="importFile" accept="application/json,.json,text/csv,.csv" hidden>
-
-<!-- 提示 -->
 <div id="toast" class="toast hidden"></div>
 
 <script src="app.js"></script>
