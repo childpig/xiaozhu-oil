@@ -132,6 +132,7 @@ function sortedRecords() {
 
 function calcCspt(record, index, sorted) {
   // 油耗 = 本次加油量 / 与上一次加油的里程差 * 100
+  // 历史导入数据自带官方 cspt，优先原样保留（保证 118 条既有值不变）
   if (record.cspt && record.cspt > 0) return record.cspt;
   const curOdo = Number(record.odometer);
   if (!curOdo || index >= sorted.length - 1) return null;
@@ -139,6 +140,17 @@ function calcCspt(record, index, sorted) {
   const prevOdo = Number(prev.odometer);
   const dist = curOdo - prevOdo;
   if (!dist || dist <= 0) return null;
+  // 仿 APP 闭环规则：连续两次「加满」或连续两次「油灯亮」才算得出油耗
+  // 两条记录都带状态字段时才按此规则判断；老数据无字段则沿用旧的里程差算法
+  const hasFlag = (r) => r && (r.fullTank === true || r.fullTank === false ||
+                               r.lightOn === true || r.lightOn === false);
+  if (hasFlag(record) || hasFlag(prev)) {
+    const bothFull = record.fullTank === true && prev.fullTank === true;
+    const bothLight = record.lightOn === true && prev.lightOn === true;
+    if (!bothFull && !bothLight) return null;
+    // 中间有漏记的加油，无法形成闭环
+    if (record.prevMissed === true) return null;
+  }
   return Number(record.liters) / dist * 100;
 }
 
@@ -551,6 +563,19 @@ function switchPage(page) {
 }
 
 // ---------- 记录表单 ----------
+function setChoice(name, value) {
+  $$(`.choice-btn[data-name="${name}"]`).forEach(b =>
+    b.classList.toggle('selected', b.dataset.value === String(value)));
+}
+function getChoice(name) {
+  const b = $(`.choice-btn[data-name="${name}"].selected`);
+  return b ? b.dataset.value : 'false';
+}
+function updateFullWarn() {
+  const warn = $('#fillWarn');
+  if (warn) warn.classList.toggle('hidden', getChoice('fullTank') !== 'true');
+}
+
 function openRecordModal(record) {
   $('#recordForm').reset();
   const isEdit = !!record;
@@ -565,14 +590,22 @@ function openRecordModal(record) {
     $('#fAmount').value = record.amount ?? '';
     $('#fPaid').value = record.paid ?? '';
     $('#fRemark').value = record.remark || '';
+    setChoice('fullTank', record.fullTank === true ? 'true' : 'false');
+    setChoice('lightOn', record.lightOn === true ? 'true' : 'false');
+    setChoice('prevMissed', record.prevMissed === true ? 'true' : 'false');
     updateCalcPreview();
   } else {
     $('#recordId').value = '';
     $('#fDate').value = new Date().toISOString().slice(0, 10);
     const sorted = sortedRecords();
     if (sorted.length) $('#fOdometer').value = Number(sorted[0].odometer) || '';
+    // APP 默认：没加满 / 没有亮 / 记录了
+    setChoice('fullTank', 'false');
+    setChoice('lightOn', 'false');
+    setChoice('prevMissed', 'false');
     $('#calcPreview').textContent = '填完加油量和单价后自动计算';
   }
+  updateFullWarn();
   $('#recordModal').classList.remove('hidden');
 }
 
@@ -594,6 +627,7 @@ function updateCalcPreview() {
 function saveRecord(e) {
   e.preventDefault();
   const id = $('#recordId').value;
+  const old = id ? DATA.records.find(r => r.id === id) : null;
   const rec = {
     id: id || uid(),
     date: $('#fDate').value,
@@ -602,8 +636,13 @@ function saveRecord(e) {
     price: Number($('#fPrice').value),
     amount: Number($('#fAmount').value) || Number($('#fLiters').value) * Number($('#fPrice').value),
     paid: Number($('#fPaid').value) || Number($('#fAmount').value) || Number($('#fLiters').value) * Number($('#fPrice').value),
+    fullTank: getChoice('fullTank') === 'true',
+    lightOn: getChoice('lightOn') === 'true',
+    prevMissed: getChoice('prevMissed') === 'true',
     remark: $('#fRemark').value.trim(),
   };
+  // 编辑时保留导入数据自带的官方油耗值，避免被重算覆盖
+  if (old && old.cspt && old.cspt > 0) rec.cspt = old.cspt;
   if (id) {
     const idx = DATA.records.findIndex(r => r.id === id);
     if (idx >= 0) DATA.records[idx] = rec;
@@ -798,6 +837,22 @@ function bindEvents() {
   $('#deleteRecordBtn').addEventListener('click', deleteRecord);
   $('#fLiters').addEventListener('input', updateCalcPreview);
   $('#fPrice').addEventListener('input', updateCalcPreview);
+
+  // 加满 / 亮灯 / 上次是否记录：胶囊二选一
+  $$('.choice-btn').forEach(btn => btn.addEventListener('click', () => {
+    $$(`.choice-btn[data-name="${btn.dataset.name}"]`).forEach(x => x.classList.remove('selected'));
+    btn.classList.add('selected');
+    if (btn.dataset.name === 'fullTank') updateFullWarn();
+  }));
+  // 帮助问号：APP 官方说明
+  const HELP = {
+    full: '「油箱加满」表示本次加油后的状态。加油至跳枪时即可勾选；为凑整金额少量补油，通常只会带来很小的误差。勾选后需连续两次都加满，才能算出油耗。',
+    light: '「油灯亮了」即油量警告灯。加油前警告灯已经亮起时勾选。连续两次都在油灯亮时加油，也能算出油耗。',
+    prev: '「上次忘记」仅当本次加油前有一次或多次加油未记录时勾选，例如忘记记录或车辆外借后无法确认加油量。\n\n这三个选项是油耗计算的基础：连续两次加满，或连续两次油灯亮，才能算出油耗。'
+  };
+  $$('.help-q').forEach(el => el.addEventListener('click', () => {
+    alert(HELP[el.dataset.help] || '');
+  }));
 
   $('#carForm').addEventListener('submit', e => {
     e.preventDefault();
