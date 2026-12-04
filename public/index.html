@@ -212,29 +212,31 @@
           <button class="detail-add" id="detailAddBtn" aria-label="记一笔"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
       </div>
-      <div class="detail-filter-row">
-        <button class="detail-filter" id="detailFilterBtn" data-detail-filter><span id="detailFilterLabel">全部</span><span class="caret">▾</span></button>
-      </div>
       <div class="detail-summary" id="detailSummary">
-        <div class="sum-cell">
-          <div class="sum-label">累计花费</div>
-          <div class="sum-num green" id="detailTotalFee">--</div>
-          <div class="sum-unit">元</div>
+        <div class="detail-filter-row">
+          <button class="detail-filter" id="detailFilterBtn" data-detail-filter><span id="detailFilterLabel">全部</span><span class="caret">▾</span></button>
         </div>
-        <div class="sum-cell">
-          <div class="sum-label">平均油耗</div>
-          <div class="sum-num" id="detailAvgCspt">--</div>
-          <div class="sum-unit">升/百公里</div>
-        </div>
-        <div class="sum-cell">
-          <div class="sum-label">累计行程</div>
-          <div class="sum-num" id="detailTotalKm">--</div>
-          <div class="sum-unit">公里</div>
-        </div>
-        <div class="sum-cell">
-          <div class="sum-label">加油次数</div>
-          <div class="sum-num" id="detailCount">--</div>
-          <div class="sum-unit">次</div>
+        <div class="sum-grid" id="detailSumGrid">
+          <div class="sum-cell">
+            <div class="sum-label">累计花费</div>
+            <div class="sum-num green" id="detailTotalFee">--</div>
+            <div class="sum-unit">元</div>
+          </div>
+          <div class="sum-cell">
+            <div class="sum-label">平均油耗</div>
+            <div class="sum-num" id="detailAvgCspt">--</div>
+            <div class="sum-unit">升/百公里</div>
+          </div>
+          <div class="sum-cell">
+            <div class="sum-label">累计行程</div>
+            <div class="sum-num" id="detailTotalKm">--</div>
+            <div class="sum-unit">公里</div>
+          </div>
+          <div class="sum-cell">
+            <div class="sum-label">加油次数</div>
+            <div class="sum-num" id="detailCount">--</div>
+            <div class="sum-unit">次</div>
+          </div>
         </div>
       </div>
     </div>
