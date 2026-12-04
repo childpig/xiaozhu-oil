@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#ff8c42">
+<title>小猪油耗</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 登录页 -->
+<div id="loginPage" class="login-page">
+  <div class="login-box">
+    <div class="login-logo">⛽</div>
+    <h1>小猪油耗</h1>
+    <p class="login-sub">记录每一程，算清每一升</p>
+    <input type="password" id="passwordInput" placeholder="请输入访问密码" autocomplete="current-password">
+    <button id="loginBtn" class="btn-primary">进入</button>
+    <p id="loginError" class="login-error"></p>
+  </div>
+</div>
+
+<!-- 主应用 -->
+<div id="app" class="app hidden">
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="logo-icon">⛽</span>
+      <span class="app-name">小猪油耗</span>
+    </div>
+    <button id="settingsBtn" class="icon-btn" title="设置">⚙</button>
+  </header>
+
+  <!-- 首页 -->
+  <section id="page-home" class="page active">
+    <div class="car-card">
+      <div class="car-card-row">
+        <div>
+          <div id="carName" class="car-name">我的车</div>
+          <div id="carModel" class="car-model">未设置车型</div>
+        </div>
+        <div class="odometer-box">
+          <div class="odometer-label">当前里程</div>
+          <div id="odometer" class="odometer">--</div>
+          <div class="odometer-unit">km</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card highlight">
+        <div class="stat-label">最新油耗</div>
+        <div class="stat-value"><span id="latestCspt">--</span><small>L/100km</small></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">平均油耗</div>
+        <div class="stat-value"><span id="avgCspt">--</span><small>L/100km</small></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">累计里程</div>
+        <div class="stat-value"><span id="totalKm">--</span><small>km</small></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">累计油费</div>
+        <div class="stat-value"><span id="totalFee">--</span><small>元</small></div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <span>最近记录</span>
+      <button id="viewAllBtn" class="link-btn">查看全部 →</button>
+    </div>
+    <div id="recentList" class="record-list"></div>
+  </section>
+
+  <!-- 记录页 -->
+  <section id="page-records" class="page">
+    <div class="page-header">
+      <h2>加油记录</h2>
+      <span id="recordCount" class="count-badge">0 条</span>
+    </div>
+    <div class="record-list full" id="allRecords"></div>
+  </section>
+
+  <!-- 统计页 -->
+  <section id="page-stats" class="page">
+    <div class="page-header"><h2>统计</h2></div>
+    <div class="chart-card">
+      <div class="chart-title">油耗趋势 <span id="chartRange"></span></div>
+      <div id="chart" class="chart"></div>
+    </div>
+    <div class="section-title"><span>按月汇总</span></div>
+    <div id="monthlySummary" class="summary-list"></div>
+  </section>
+
+  <!-- 我的页 -->
+  <section id="page-me" class="page">
+    <div class="page-header"><h2>我的</h2></div>
+    <div class="menu-list">
+      <button class="menu-item" id="carSettingsBtn">
+        <span class="menu-icon">🚗</span>
+        <span class="menu-text">车辆信息</span>
+        <span class="menu-arrow">›</span>
+      </button>
+      <button class="menu-item" id="exportBtn">
+        <span class="menu-icon">📤</span>
+        <span class="menu-text">导出数据</span>
+        <span class="menu-arrow">›</span>
+      </button>
+      <button class="menu-item" id="importBtn">
+        <span class="menu-icon">📥</span>
+        <span class="menu-text">导入数据</span>
+        <span class="menu-arrow">›</span>
+      </button>
+      <button class="menu-item" id="changePwdHint">
+        <span class="menu-icon">🔒</span>
+        <span class="menu-text">修改密码</span>
+        <span class="menu-desc">在 Cloudflare 环境变量设置</span>
+      </button>
+      <button class="menu-item" id="logoutBtn">
+        <span class="menu-icon">🚪</span>
+        <span class="menu-text">退出登录</span>
+        <span class="menu-arrow">›</span>
+      </button>
+    </div>
+    <p class="version">小猪油耗 v1.0 · 数据保存在 Cloudflare KV</p>
+  </section>
+
+  <!-- 底部导航 -->
+  <nav class="tabbar">
+    <button class="tab active" data-page="home"><span class="tab-icon">🏠</span><span>首页</span></button>
+    <button class="tab" data-page="stats"><span class="tab-icon">📊</span><span>统计</span></button>
+    <button class="tab tab-add" data-action="add"><span class="add-circle">＋</span><span>记一笔</span></button>
+    <button class="tab" data-page="records"><span class="tab-icon">📋</span><span>记录</span></button>
+    <button class="tab" data-page="me"><span class="tab-icon">👤</span><span>我的</span></button>
+  </nav>
+</div>
+
+<!-- 记一笔弹窗 -->
+<div id="recordModal" class="modal hidden">
+  <div class="modal-mask" data-close="recordModal"></div>
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 id="modalTitle">记一笔</h3>
+      <button class="close-btn" data-close="recordModal">×</button>
+    </div>
+    <form id="recordForm">
+      <input type="hidden" id="recordId">
+      <div class="form-row">
+        <label>加油日期</label>
+        <input type="date" id="fDate" required>
+      </div>
+      <div class="form-row">
+        <label>里程表 (km)</label>
+        <input type="number" id="fOdometer" step="1" min="0" placeholder="如 36344" required>
+      </div>
+      <div class="form-row two-col">
+        <div>
+          <label>加油量 (L)</label>
+          <input type="number" id="fLiters" step="0.01" min="0" placeholder="如 24.24" required>
+        </div>
+        <div>
+          <label>单价 (元/L)</label>
+          <input type="number" id="fPrice" step="0.01" min="0" placeholder="如 8.25" required>
+        </div>
+      </div>
+      <div class="form-row two-col">
+        <div>
+          <label>金额 (元)</label>
+          <input type="number" id="fAmount" step="0.01" min="0" placeholder="自动计算">
+        </div>
+        <div>
+          <label>实付 (元)</label>
+          <input type="number" id="fPaid" step="0.01" min="0" placeholder="同金额">
+        </div>
+      </div>
+      <div class="form-row">
+        <label>备注</label>
+        <input type="text" id="fRemark" placeholder="选填，如加油站">
+      </div>
+      <div class="calc-preview" id="calcPreview">填完加油量和单价后自动计算</div>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" data-close="recordModal">取消</button>
+        <button type="submit" class="btn-primary">保存</button>
+        <button type="button" id="deleteRecordBtn" class="btn-danger hidden">删除</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 车辆设置弹窗 -->
+<div id="carModal" class="modal hidden">
+  <div class="modal-mask" data-close="carModal"></div>
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3>车辆信息</h3>
+      <button class="close-btn" data-close="carModal">×</button>
+    </div>
+    <form id="carForm">
+      <div class="form-row">
+        <label>车辆名称</label>
+        <input type="text" id="cName" placeholder="如 远景">
+      </div>
+      <div class="form-row">
+        <label>车型</label>
+        <input type="text" id="cModel" placeholder="如 2019款 1.5L CVT">
+      </div>
+      <div class="form-row">
+        <label>车牌号</label>
+        <input type="text" id="cPlate" placeholder="选填">
+      </div>
+      <div class="form-row">
+        <label>初始里程 (km)</label>
+        <input type="number" id="cInitial" step="1" min="0" placeholder="0">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" data-close="carModal">取消</button>
+        <button type="submit" class="btn-primary">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 导入文件 -->
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<!-- 提示 -->
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
