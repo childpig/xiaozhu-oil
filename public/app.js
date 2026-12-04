@@ -4,7 +4,7 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 let DATA = { version: 1, car: { name: '我的车', model: '', plate: '', initialOdometer: 0 }, records: [], updatedAt: null };
-let currentPage = 'home';
+let currentPage = 'oil';
 
 // ---------- 工具 ----------
 function toast(msg) {
@@ -139,39 +139,94 @@ function calcCspt(record, index, sorted) {
 function stats() {
   const sorted = sortedRecords();
   const n = sorted.length;
-  let totalKm = 0, totalFee = 0, cspts = [];
+  let totalFee = 0, cspts = [], totalLiters = 0, totalDistance = 0;
   sorted.forEach((r, i) => {
-    totalFee += Number(r.paid || r.amount || 0);
+    const fee = Number(r.paid || r.amount || 0);
+    totalFee += fee;
+    totalLiters += Number(r.liters) || 0;
+    totalDistance += Number(r.distance) || 0;
     const c = calcCspt(r, i, sorted);
     if (c && c > 0 && c < 40) cspts.push(c);
   });
   const maxOdo = Math.max(Number(DATA.car.initialOdometer || 0), ...sorted.map(r => Number(r.odometer) || 0));
   const minOdo = Number(DATA.car.initialOdometer || 0);
-  totalKm = maxOdo - minOdo;
+  const totalKm = maxOdo - minOdo;
   const avgCspt = cspts.length ? cspts.reduce((a,b)=>a+b,0)/cspts.length : null;
   const latestCspt = n ? calcCspt(sorted[0], 0, sorted) : null;
-  return { totalKm, totalFee, avgCspt, latestCspt, count: n };
+  // 相伴天数：首条记录到今天
+  let companionDays = null;
+  if (n) {
+    const first = new Date(sorted[n - 1].date);
+    if (!isNaN(first)) companionDays = Math.max(0, Math.floor((Date.now() - first.getTime()) / 86400000));
+  }
+  return {
+    totalKm, totalFee, avgCspt, latestCspt, count: n,
+    totalLiters, totalDistance, companionDays,
+    avgTrip: companionDays && totalKm ? totalKm / companionDays : null,
+    avgFeePerKm: totalKm ? totalFee / totalKm : null,
+    avgOilPerKm: totalKm ? totalFee / totalKm : null,
+    feePerKm: totalDistance ? totalFee / totalDistance : null,
+    feePerDay: companionDays ? totalFee / companionDays : null,
+  };
+}
+
+// 按月聚合：{ liters, fee, distance, cspts:[] }
+function monthlyStats() {
+  const sorted = sortedRecords();
+  const months = {};
+  sorted.forEach((r, i) => {
+    const key = r.date ? r.date.slice(0, 7) : '未知';
+    if (!months[key]) months[key] = { liters: 0, fee: 0, distance: 0, cspts: [] };
+    months[key].liters += Number(r.liters) || 0;
+    months[key].fee += Number(r.paid || r.amount || 0);
+    months[key].distance += Number(r.distance) || 0;
+    const c = calcCspt(r, i, sorted);
+    if (c && c > 0 && c < 40) months[key].cspts.push(c);
+  });
+  return months;
 }
 
 // ---------- 渲染 ----------
 function renderAll() {
-  renderHome();
+  renderOil();
+  renderFee();
   renderRecords();
-  renderStats();
   renderCarSettings();
 }
 
-function renderHome() {
+function renderOil() {
   const s = stats();
-  $('#carName').textContent = DATA.car.name || '我的车';
-  $('#carModel').textContent = DATA.car.model || '未设置车型';
-  const sorted = sortedRecords();
-  $('#odometer').textContent = sorted.length ? num(sorted[0].odometer, 0) : num(DATA.car.initialOdometer, 0);
+  $('#oilCarName').textContent = DATA.car.name || '我的车';
+  $('#oilCarModel').textContent = DATA.car.model || '未设置车型';
   $('#latestCspt').textContent = s.latestCspt ? num(s.latestCspt) : '--';
   $('#avgCspt').textContent = s.avgCspt ? num(s.avgCspt) : '--';
+  $('#avgTrip').textContent = s.avgTrip ? num(s.avgTrip, 1) : '--';
+  $('#avgFeePerKm').textContent = s.avgFeePerKm ? num(s.avgFeePerKm) : '--';
   $('#totalKm').textContent = s.totalKm ? num(s.totalKm, 0) : '--';
   $('#totalFee').textContent = s.totalFee ? num(s.totalFee, 0) : '--';
+  $('#totalDiscount').textContent = '0';
 
+  // 油耗变化趋势（最近 12 条有效油耗，时间正序）
+  const sorted = sortedRecords();
+  const series = [];
+  sorted.forEach((r, i) => {
+    const c = calcCspt(r, i, sorted);
+    if (c && c > 0 && c < 40) series.push({ date: r.date, cspt: c });
+  });
+  const trend = series.slice(0, 12).reverse();
+  $('#oilTrendChart').innerHTML = trend.length
+    ? trendChart(trend, s.avgCspt)
+    : '<div class="empty">暂无油耗数据</div>';
+
+  // 油费月度统计（按年份着色，最近三年）
+  const months = monthlyStats();
+  const keys = Object.keys(months).filter(k => k !== '未知').sort().slice(-36);
+  const feeSeries = keys.map(k => ({ label: k, fee: months[k].fee, year: k.slice(0, 4) }));
+  $('#oilFeeChart').innerHTML = feeSeries.length
+    ? monthBarChart(feeSeries)
+    : '<div class="empty">暂无月度数据</div>';
+
+  // 最近记录
   const recent = sorted.slice(0, 5);
   const el = $('#recentList');
   if (!recent.length) {
@@ -179,6 +234,48 @@ function renderHome() {
     return;
   }
   el.innerHTML = recent.map((r, i) => recordItemHtml(r, i, sorted, false)).join('');
+}
+
+function renderFee() {
+  const s = stats();
+  $('#feeCarName').textContent = DATA.car.name || '我的车';
+  // 相伴时间展示：X 年 X 月 X 天
+  $('#companionDays').textContent = companionText(s.companionDays);
+  $('#feeTotal').textContent = s.totalFee ? num(s.totalFee, 1) : '--';
+  $('#feeOilTotal').textContent = s.totalFee ? num(s.totalFee, 1) : '--';
+  $('#feeExpenseTotal').textContent = '0.0';
+  $('#feePerKm').textContent = s.feePerKm ? num(s.feePerKm) : '--';
+  $('#feeOilPerKm').textContent = s.avgOilPerKm ? num(s.avgOilPerKm) : '--';
+  $('#feePerDay').textContent = s.feePerDay ? num(s.feePerDay) : '--';
+
+  const months = monthlyStats();
+  const keys = Object.keys(months).filter(k => k !== '未知').sort().slice(-12);
+  // 支出月度统计（柱状图 + 平均值虚线）
+  const monthSeries = keys.map(k => ({ label: k, fee: months[k].fee, year: k.slice(0, 4) }));
+  $('#feeMonthChart').innerHTML = monthSeries.length
+    ? monthBarChart(monthSeries, true)
+    : '<div class="empty">暂无月度数据</div>';
+  // 费用构成（环形图，当前只有油费）
+  $('#feeDonutChart').innerHTML = s.totalFee
+    ? donutChart([{ label: '油费', value: s.totalFee, color: '#2b9bf0' }], Math.round(s.totalFee))
+    : '<div class="empty">暂无费用数据</div>';
+  // 按月汇总
+  $('#feeMonthlySummary').innerHTML = keys.slice().reverse().map(k => {
+    const m = months[k];
+    return `<div class="summary-item">
+      <div><div class="summary-month">${k}</div>
+      <div class="summary-meta">${num(m.liters)} L · ${num(m.distance, 0)} km</div></div>
+      <div class="summary-cspt">¥${num(m.fee, 0)}</div>
+    </div>`;
+  }).join('');
+}
+
+function companionText(days) {
+  if (days == null) return '--';
+  const y = Math.floor(days / 365);
+  const m = Math.floor((days % 365) / 30);
+  const d = days % 30;
+  return `${y} 年 ${m} 月 ${d} 天`;
 }
 
 function recordItemHtml(r, i, sorted, full) {
@@ -213,53 +310,13 @@ function renderRecords() {
   el.innerHTML = sorted.map((r, i) => recordItemHtml(r, i, sorted, true)).join('');
 }
 
-function renderStats() {
-  const sorted = sortedRecords();
-  if (!sorted.length) {
-    $('#chart').innerHTML = '<div class="empty">暂无数据</div>';
-    $('#monthlySummary').innerHTML = '';
-    $('#chartRange').textContent = '';
-    return;
-  }
-  // 取最近 12 条有油耗的记录倒序显示（时间从旧到新）
-  const series = [];
-  sorted.forEach((r, i) => {
-    const c = calcCspt(r, i, sorted);
-    if (c && c > 0 && c < 40) series.push({ date: r.date, cspt: c, idx: i });
-  });
-  const shown = series.slice(0, 12).reverse();
-  $('#chartRange').textContent = shown.length ? `${fmtDate(shown[0].date)} ~ ${fmtDate(shown[shown.length-1].date)}` : '';
-  $('#chart').innerHTML = lineChart(shown);
-
-  // 按月汇总
-  const months = {};
-  sorted.forEach((r, i) => {
-    const key = r.date ? r.date.slice(0, 7) : '未知';
-    if (!months[key]) months[key] = { liters: 0, fee: 0, cspts: [] };
-    months[key].liters += Number(r.liters) || 0;
-    months[key].fee += Number(r.paid || r.amount || 0);
-    const c = calcCspt(r, i, sorted);
-    if (c && c > 0 && c < 40) months[key].cspts.push(c);
-  });
-  const keys = Object.keys(months).sort().reverse().slice(0, 12);
-  $('#monthlySummary').innerHTML = keys.map(k => {
-    const m = months[k];
-    const avg = m.cspts.length ? m.cspts.reduce((a,b)=>a+b,0)/m.cspts.length : null;
-    return `<div class="summary-item">
-      <div><div class="summary-month">${k}</div>
-      <div class="summary-meta">${num(m.liters)} L · ¥${num(m.fee,0)}</div></div>
-      <div class="summary-cspt">${avg ? num(avg) + ' L/100km' : '--'}</div>
-    </div>`;
-  }).join('');
-}
-
-function lineChart(data) {
-  if (!data.length) return '<div class="empty">暂无油耗数据</div>';
-  const W = 480, H = 200, padL = 36, padR = 12, padT = 16, padB = 28;
+// 油耗变化趋势：绿色折线 + 浅绿填充 + 绿色均值虚线 + 数据点标注
+function trendChart(data, avgCspt) {
+  const W = 480, H = 210, padL = 34, padR = 14, padT = 24, padB = 30;
   const values = data.map(d => d.cspt);
   let min = Math.min(...values), max = Math.max(...values);
-  min = Math.floor((min - 1) * 2) / 2;
-  max = Math.ceil((max + 1) * 2) / 2;
+  min = Math.floor(min - 0.6);
+  max = Math.ceil(max + 0.6);
   if (max - min < 2) max = min + 2;
   const x = i => padL + (data.length === 1 ? (W-padL-padR)/2 : i * (W-padL-padR)/(data.length-1));
   const y = v => padT + (max - v) / (max - min) * (H - padT - padB);
@@ -268,23 +325,87 @@ function lineChart(data) {
   const grid = [0, 1, 2, 3].map(i => {
     const v = min + (max-min) * i / 3;
     const gy = y(v);
-    return `<line x1="${padL}" y1="${gy}" x2="${W-padR}" y2="${gy}" stroke="#eee" stroke-width="1"/>
-            <text x="${padL-6}" y="${gy+4}" text-anchor="end" font-size="10" fill="#aaa">${v.toFixed(1)}</text>`;
+    return `<line x1="${padL}" y1="${gy}" x2="${W-padR}" y2="${gy}" stroke="#d8dde3" stroke-width="1" stroke-dasharray="4 3"/>
+            <text x="${padL-6}" y="${gy+4}" text-anchor="end" font-size="11" fill="#aab0b6">${v.toFixed(1)}</text>`;
   }).join('');
+  const avgLine = avgCspt && avgCspt >= min && avgCspt <= max
+    ? `<line x1="${padL}" y1="${y(avgCspt)}" x2="${W-padR}" y2="${y(avgCspt)}" stroke="#2fbf5c" stroke-width="1.5" stroke-dasharray="6 4"/>
+       <text x="${W-padR}" y="${y(avgCspt)-5}" text-anchor="end" font-size="11" fill="#2fbf5c">平均:${num(avgCspt)}</text>` : '';
   const labels = data.map((d, i) => {
-    if (data.length > 6 && i % 2 !== 0 && i !== data.length-1) return '';
-    return `<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="10" fill="#aaa">${d.date.slice(5)}</text>`;
+    if (data.length > 8 && i % 2 !== 0 && i !== data.length-1) return '';
+    return `<text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="10" fill="#aab0b6">${d.date.slice(5)}</text>`;
   }).join('');
-  const dots = data.map((d, i) => `<circle cx="${x(i)}" cy="${y(d.cspt)}" r="4" fill="#ff8c42" stroke="#fff" stroke-width="2"/>`).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-    <defs><linearGradient id="grad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ff8c42" stop-opacity="0.25"/>
-      <stop offset="100%" stop-color="#ff8c42" stop-opacity="0"/>
+  const dots = data.map((d, i) => `<circle cx="${x(i)}" cy="${y(d.cspt)}" r="3.5" fill="#fff" stroke="#2fbf5c" stroke-width="2"/>`).join('');
+  // 标注首末值
+  const marks = [0, data.length - 1].filter((v, i, a) => a.indexOf(v) === i).map(i =>
+    `<text x="${x(i)}" y="${y(data[i].cspt)-10}" text-anchor="middle" font-size="11" font-weight="600" fill="#2fbf5c">${num(data[i].cspt)}</text>`
+  ).join('');
+  return `<svg viewBox="0 0 ${W} ${H}">
+    <defs><linearGradient id="oilTrendGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2fbf5c" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#2fbf5c" stop-opacity="0.02"/>
     </linearGradient></defs>
     ${grid}
-    <polygon points="${area}" fill="url(#grad)"/>
-    <polyline points="${pts}" fill="none" stroke="#ff8c42" stroke-width="2.5" stroke-linejoin="round"/>
-    ${dots}${labels}
+    <polygon points="${area}" fill="url(#oilTrendGrad)"/>
+    ${avgLine}
+    <polyline points="${pts}" fill="none" stroke="#2fbf5c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${dots}${marks}${labels}
+  </svg>`;
+}
+
+// 月度柱状图（可选平均值红色虚线 + 数值标注）
+function monthBarChart(data, showAvg) {
+  const W = 480, H = 210, padL = 34, padR = 14, padT = 24, padB = 34;
+  const vals = data.map(d => d.fee);
+  const maxV = Math.max(...vals, 1);
+  const avg = vals.reduce((a,b)=>a+b,0) / vals.length;
+  const yMax = Math.ceil(maxV * 1.15 / 100) * 100 || 100;
+  const y = v => padT + (yMax - v) / yMax * (H - padT - padB);
+  const slot = (W - padL - padR) / data.length;
+  const barW = Math.min(26, slot * 0.6);
+  const yearColors = { '2024': '#e83ea8', '2025': '#3b6df7', '2026': '#e83ea8' };
+  const bars = data.map((d, i) => {
+    const cx = padL + slot * i + slot / 2;
+    const bh = H - padB - y(d.fee);
+    const color = d.year ? (yearColors[d.year] || '#2b9bf0') : '#2b9bf0';
+    return `<rect x="${cx - barW/2}" y="${y(d.fee)}" width="${barW}" height="${bh}" rx="2" fill="${color}"/>
+      <text x="${cx}" y="${y(d.fee)-5}" text-anchor="middle" font-size="10" fill="#777">${Math.round(d.fee)}</text>`;
+  }).join('');
+  const labels = data.map((d, i) => {
+    if (data.length > 12 && i % 2 !== 0 && i !== data.length-1) return '';
+    const cx = padL + slot * i + slot / 2;
+    const label = d.label.slice(5) + '月';
+    return `<text x="${cx}" y="${H-12}" text-anchor="middle" font-size="10" fill="#aab0b6">${label}</text>`;
+  }).join('');
+  const grid = [0, 0.5, 1].map(f => {
+    const gy = padT + f * (H - padT - padB);
+    return `<line x1="${padL}" y1="${gy}" x2="${W-padR}" y2="${gy}" stroke="#eef0f2" stroke-width="1"/>`;
+  }).join('');
+  const avgLine = showAvg
+    ? `<line x1="${padL}" y1="${y(avg)}" x2="${W-padR}" y2="${y(avg)}" stroke="#f2483e" stroke-width="1.5" stroke-dasharray="5 3"/>
+       <text x="${W-padR}" y="${y(avg)-5}" text-anchor="end" font-size="11" fill="#f2483e">${num(avg,0)}</text>` : '';
+  return `<svg viewBox="0 0 ${W} ${H}">${grid}${avgLine}${bars}${labels}</svg>`;
+}
+
+// 环形图：中心显示总额
+function donutChart(items, centerValue) {
+  const S = 240, cx = S/2, cy = S/2, r = 82, sw = 26;
+  const total = items.reduce((a,b) => a + b.value, 0) || 1;
+  let acc = 0;
+  const arcs = items.map(it => {
+    const frac = it.value / total;
+    const dash = frac * 2 * Math.PI * r;
+    const el = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${it.color}"
+      stroke-width="${sw}" stroke-dasharray="${dash} ${2*Math.PI*r - dash}"
+      stroke-dashoffset="${-acc * 2 * Math.PI * r}" transform="rotate(-90 ${cx} ${cy})"/>`;
+    acc += frac;
+    return el;
+  }).join('');
+  return `<svg viewBox="0 0 ${S} ${S}" style="max-width:220px;margin:0 auto">
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#eaf4ff" stroke-width="${sw}"/>
+    ${arcs}
+    <text x="${cx}" y="${cy-4}" text-anchor="middle" font-size="34" font-weight="700" fill="#212121">${centerValue}</text>
+    <text x="${cx}" y="${cy+24}" text-anchor="middle" font-size="15" fill="#555">费用总计</text>
   </svg>`;
 }
 
@@ -299,9 +420,12 @@ function renderCarSettings() {
 function switchPage(page) {
   currentPage = page;
   $$('.page').forEach(p => p.classList.remove('active'));
-  $(`#page-${page}`).classList.add('active');
+  const target = $(`#page-${page}`);
+  if (!target) return;
+  target.classList.add('active');
   $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.page === page));
-  if (page === 'stats') renderStats();
+  if (page === 'oil') renderOil();
+  if (page === 'fee') renderFee();
   if (page === 'records') renderRecords();
   window.scrollTo(0, 0);
 }
@@ -495,7 +619,21 @@ function bindEvents() {
   });
 
   $('#viewAllBtn').addEventListener('click', () => switchPage('records'));
-  $('#settingsBtn').addEventListener('click', () => switchPage('me'));
+  // 车辆切换 / 详单 / 分享等入口
+  const openCar = () => { renderCarSettings(); $('#carModal').classList.remove('hidden'); };
+  ['#carSwitchBtn', '#feeCarSwitchBtn', '#carSettingsBtn'].forEach(sel => {
+    const el = $(sel); if (el) el.addEventListener('click', openCar);
+  });
+  ['#oilDetailBtn', '#feeDetailBtn'].forEach(sel => {
+    const el = $(sel); if (el) el.addEventListener('click', () => switchPage('records'));
+  });
+  const shareEl = $('#shareBtn');
+  if (shareEl) shareEl.addEventListener('click', () => {
+    if (navigator.share) navigator.share({ title: '小猪油耗', url: location.href }).catch(()=>{});
+    else { navigator.clipboard?.writeText(location.href); toast('链接已复制'); }
+  });
+  const notifyEl = $('#notifyBtn');
+  if (notifyEl) notifyEl.addEventListener('click', () => toast('暂无新提醒'));
   $('#logoutBtn').addEventListener('click', doLogout);
   $('#exportBtn').addEventListener('click', exportData);
   $('#importBtn').addEventListener('click', () => $('#importFile').click());
@@ -504,10 +642,6 @@ function bindEvents() {
     e.target.value = '';
   });
   $('#changePwdHint').addEventListener('click', () => alert('访问密码在 Cloudflare 项目的环境变量 SITE_PASSWORD 中设置，修改后需重新部署。'));
-  $('#carSettingsBtn').addEventListener('click', () => {
-    renderCarSettings();
-    $('#carModal').classList.remove('hidden');
-  });
 
   $$('[data-close]').forEach(el => el.addEventListener('click', () => closeModal(el.dataset.close)));
 
