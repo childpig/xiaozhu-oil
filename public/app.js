@@ -378,7 +378,9 @@ function detailItemHtml(r, i, all) {
     ? `<span class="tl-cspt ${c >= 10 ? 'red' : 'green'}">${num(c)}<span class="u">升/百公里</span></span>` : '';
   const d = new Date(r.date);
   const valid = !isNaN(d);
-  const year = valid ? `${d.getFullYear()}/` : '';
+  // APP 详单：当年记录只显示 月/日，跨年才带年份
+  const curYear = sortedRecords().length ? new Date(sortedRecords()[0].date).getFullYear() : new Date().getFullYear();
+  const year = (valid && d.getFullYear() !== curYear) ? `${d.getFullYear()}/` : '';
   const md = valid ? `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}` : (r.date || '');
   const remark = (r.remark || '').trim();
   return `<div class="tl-item">
@@ -807,7 +809,7 @@ function bindEvents() {
   const detailBack = $('#detailBackBtn');
   if (detailBack) detailBack.addEventListener('click', () => switchPage('oil'));
   const detailCollapse = $('#detailCollapseBtn');
-  if (detailCollapse) detailCollapse.addEventListener('click', () => $('#detailSummary').classList.toggle('collapsed'));
+  if (detailCollapse) detailCollapse.addEventListener('click', () => $('#detailSumGrid').classList.toggle('collapsed'));
   const detailAdd = $('#detailAddBtn');
   if (detailAdd) detailAdd.addEventListener('click', () => openRecordModal());
   // 车辆切换 / 详单 / 分享等入口
