@@ -5,6 +5,10 @@ const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 let DATA = { version: 1, car: { name: '我的车', model: '', plate: '', initialOdometer: 0 }, records: [], updatedAt: null };
 let currentPage = 'oil';
+// 统计时间范围：三个月 / 半年 / 一年 / 全部（仿小熊油耗切换）
+let PERIOD = '1y';
+const PERIOD_LABELS = { '3m': '三个月', '6m': '半年', '1y': '一年', 'all': '全部' };
+const PERIOD_MONTHS = { '3m': 3, '6m': 6, '1y': 12 };
 
 // ---------- 工具 ----------
 function toast(msg) {
@@ -136,51 +140,81 @@ function calcCspt(record, index, sorted) {
   return Number(record.liters) / dist * 100;
 }
 
+// 按当前时间范围过滤记录（以最新一条记录日期为终点往前推）
+function rangeRecords() {
+  const all = sortedRecords();
+  if (PERIOD === 'all' || !all.length) return all;
+  const end = new Date(all[0].date);
+  if (isNaN(end)) return all;
+  const start = new Date(end.getTime());
+  start.setMonth(start.getMonth() - (PERIOD_MONTHS[PERIOD] || 12));
+  return all.filter(r => {
+    const d = new Date(r.date);
+    return !isNaN(d) && d >= start && d <= end;
+  });
+}
+
+// 在完整列表上计算油耗（过滤后仍需用上一条记录算差值）
+function indexMap(all) {
+  return new Map(all.map((r, i) => [r.id, i]));
+}
+
 function stats() {
-  const sorted = sortedRecords();
+  const all = sortedRecords();
+  const sorted = rangeRecords();
   const n = sorted.length;
+  const idx = indexMap(all);
   let totalFee = 0, cspts = [], totalLiters = 0, totalDistance = 0;
-  sorted.forEach((r, i) => {
+  sorted.forEach(r => {
     const fee = Number(r.paid || r.amount || 0);
     totalFee += fee;
     totalLiters += Number(r.liters) || 0;
     totalDistance += Number(r.distance) || 0;
-    const c = calcCspt(r, i, sorted);
+    const c = calcCspt(r, idx.get(r.id), all);
     if (c && c > 0 && c < 40) cspts.push(c);
   });
-  const maxOdo = Math.max(Number(DATA.car.initialOdometer || 0), ...sorted.map(r => Number(r.odometer) || 0));
-  const minOdo = Number(DATA.car.initialOdometer || 0);
-  const totalKm = maxOdo - minOdo;
+  const odos = sorted.map(r => Number(r.odometer) || 0).filter(v => v > 0);
+  const totalKm = odos.length ? Math.max(...odos) - Math.min(...odos) : 0;
   const avgCspt = cspts.length ? cspts.reduce((a,b)=>a+b,0)/cspts.length : null;
-  const latestCspt = n ? calcCspt(sorted[0], 0, sorted) : null;
-  // 相伴天数：首条记录到今天
+  // 最新油耗始终取全量最新一条（与 APP 行为一致）
+  const latestCspt = all.length ? calcCspt(all[0], 0, all) : null;
+  // 相伴天数：全量首条到今天（固定，不随统计范围变化）
   let companionDays = null;
+  if (all.length) {
+    const first = new Date(all[all.length - 1].date);
+    if (!isNaN(first)) companionDays = Math.max(0, Math.floor((Date.now() - first.getTime()) / 86400000));
+  }
+  // 区间跨度天数：用于平均行程、成本/天
+  let rangeDays = null;
   if (n) {
     const first = new Date(sorted[n - 1].date);
-    if (!isNaN(first)) companionDays = Math.max(0, Math.floor((Date.now() - first.getTime()) / 86400000));
+    const last = new Date(sorted[0].date);
+    if (!isNaN(first) && !isNaN(last)) rangeDays = Math.max(1, Math.floor((last - first) / 86400000));
   }
   return {
     totalKm, totalFee, avgCspt, latestCspt, count: n,
-    totalLiters, totalDistance, companionDays,
-    avgTrip: companionDays && totalKm ? totalKm / companionDays : null,
+    totalLiters, totalDistance, companionDays, rangeDays,
+    avgTrip: rangeDays && totalKm ? totalKm / rangeDays : null,
     avgFeePerKm: totalKm ? totalFee / totalKm : null,
     avgOilPerKm: totalKm ? totalFee / totalKm : null,
     feePerKm: totalDistance ? totalFee / totalDistance : null,
-    feePerDay: companionDays ? totalFee / companionDays : null,
+    feePerDay: rangeDays ? totalFee / rangeDays : null,
   };
 }
 
-// 按月聚合：{ liters, fee, distance, cspts:[] }
+// 按月聚合：{ liters, fee, distance, cspts:[] }（跟随统计范围）
 function monthlyStats() {
-  const sorted = sortedRecords();
+  const all = sortedRecords();
+  const sorted = rangeRecords();
+  const idx = indexMap(all);
   const months = {};
-  sorted.forEach((r, i) => {
+  sorted.forEach(r => {
     const key = r.date ? r.date.slice(0, 7) : '未知';
     if (!months[key]) months[key] = { liters: 0, fee: 0, distance: 0, cspts: [] };
     months[key].liters += Number(r.liters) || 0;
     months[key].fee += Number(r.paid || r.amount || 0);
     months[key].distance += Number(r.distance) || 0;
-    const c = calcCspt(r, i, sorted);
+    const c = calcCspt(r, idx.get(r.id), all);
     if (c && c > 0 && c < 40) months[key].cspts.push(c);
   });
   return months;
@@ -206,11 +240,13 @@ function renderOil() {
   $('#totalFee').textContent = s.totalFee ? num(s.totalFee, 0) : '--';
   $('#totalDiscount').textContent = '0';
 
-  // 油耗变化趋势（最近 12 条有效油耗，时间正序）
-  const sorted = sortedRecords();
+  // 油耗变化趋势（当前时间范围内最近 12 条有效油耗，时间正序）
+  const all = sortedRecords();
+  const sorted = rangeRecords();
+  const idx = indexMap(all);
   const series = [];
-  sorted.forEach((r, i) => {
-    const c = calcCspt(r, i, sorted);
+  sorted.forEach(r => {
+    const c = calcCspt(r, idx.get(r.id), all);
     if (c && c > 0 && c < 40) series.push({ date: r.date, cspt: c });
   });
   const trend = series.slice(0, 12).reverse();
@@ -226,14 +262,14 @@ function renderOil() {
     ? monthBarChart(feeSeries)
     : '<div class="empty">暂无月度数据</div>';
 
-  // 最近记录
-  const recent = sorted.slice(0, 5);
+  // 最近记录（始终显示最新 5 条，不随统计范围变化）
+  const recent = all.slice(0, 5);
   const el = $('#recentList');
   if (!recent.length) {
     el.innerHTML = '<div class="empty">还没有记录，点下方「记一笔」开始吧</div>';
     return;
   }
-  el.innerHTML = recent.map((r, i) => recordItemHtml(r, i, sorted, false)).join('');
+  el.innerHTML = recent.map((r, i) => recordItemHtml(r, i, all, false)).join('');
 }
 
 function renderFee() {
@@ -414,6 +450,16 @@ function renderCarSettings() {
   $('#cModel').value = DATA.car.model || '';
   $('#cPlate').value = DATA.car.plate || '';
   $('#cInitial').value = DATA.car.initialOdometer || 0;
+}
+
+// ---------- 统计时间范围切换 ----------
+function updatePeriodLabels() {
+  $$('[data-period-btn] .period-label').forEach(el => { el.textContent = PERIOD_LABELS[PERIOD]; });
+}
+
+function openPeriodModal() {
+  $$('.period-opt').forEach(b => b.classList.toggle('selected', b.dataset.period === PERIOD));
+  $('#periodModal').classList.remove('hidden');
 }
 
 // ---------- 页面切换 ----------
@@ -616,6 +662,22 @@ function bindEvents() {
       if (tab.dataset.action === 'add') openRecordModal();
       else if (tab.dataset.page) switchPage(tab.dataset.page);
     });
+  });
+
+  // 统计范围切换（仿 APP：请选择 → 三个月/半年/一年/全部）
+  $$('[data-period-btn]').forEach(b => b.addEventListener('click', openPeriodModal));
+  $$('.period-opt').forEach(b => b.addEventListener('click', () => {
+    $$('.period-opt').forEach(x => x.classList.remove('selected'));
+    b.classList.add('selected');
+  }));
+  $('#periodConfirm').addEventListener('click', () => {
+    const sel = $('.period-opt.selected');
+    PERIOD = sel ? sel.dataset.period : '1y';
+    updatePeriodLabels();
+    closeModal('periodModal');
+    renderOil();
+    renderFee();
+    toast('统计范围：' + PERIOD_LABELS[PERIOD]);
   });
 
   $('#viewAllBtn').addEventListener('click', () => switchPage('records'));
