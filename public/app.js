@@ -7,6 +7,8 @@ let DATA = { version: 1, car: { name: '我的车', model: '', plate: '', initial
 let currentPage = 'oil';
 // 统计时间范围：三个月 / 半年 / 一年 / 全部（仿小熊油耗切换）
 let PERIOD = '1y';
+// 详单页有独立的时间筛选（APP 默认全部）
+let DETAIL_PERIOD = 'all';
 const PERIOD_LABELS = { '3m': '三个月', '6m': '半年', '1y': '一年', 'all': '全部' };
 const PERIOD_MONTHS = { '3m': 3, '6m': 6, '1y': 12 };
 
@@ -141,13 +143,13 @@ function calcCspt(record, index, sorted) {
 }
 
 // 按当前时间范围过滤记录（以最新一条记录日期为终点往前推）
-function rangeRecords() {
+function rangeRecords(period = PERIOD) {
   const all = sortedRecords();
-  if (PERIOD === 'all' || !all.length) return all;
+  if (period === 'all' || !all.length) return all;
   const end = new Date(all[0].date);
   if (isNaN(end)) return all;
   const start = new Date(end.getTime());
-  start.setMonth(start.getMonth() - (PERIOD_MONTHS[PERIOD] || 12));
+  start.setMonth(start.getMonth() - (PERIOD_MONTHS[period] || 12));
   return all.filter(r => {
     const d = new Date(r.date);
     return !isNaN(d) && d >= start && d <= end;
@@ -335,15 +337,84 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 }
 
+// ---------- 详单页（仿 APP 时间轴） ----------
+const PUMP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="11" height="13" rx="2"/><path d="M4 10h11M15 9h2l2 3v6a1.5 1.5 0 0 1-3 0h-1"/><path d="M7 6V3h5v3"/></svg>';
+const GAUGE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17a9 9 0 1 1 16 0"/><path d="M12 13l4-4"/><circle cx="12" cy="14" r="1.4"/></svg>';
+const EDIT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>';
+
+function detailTripHtml(r, i, all) {
+  const c = calcCspt(r, i, all);
+  if (!c || c <= 0 || i >= all.length - 1) return '';
+  const dist = Number(r.odometer) - Number(all[i + 1].odometer);
+  if (!dist || dist <= 0) return '';
+  const consumed = dist * c / 100;
+  const costPerKm = Number(r.price) * c / 100;
+  return `<div class="tl-item">
+    <span class="tl-icon trip">${GAUGE_SVG}</span>
+    <div class="tl-trip">
+      <span>${num(costPerKm, 2)} 元/公里</span>
+      <span>-${num(consumed, 2)} 升</span>
+      <span>+${num(dist, 0)} 公里</span>
+      <span class="trip-arrow">›</span>
+    </div>
+  </div>`;
+}
+
+function detailItemHtml(r, i, all) {
+  const c = calcCspt(r, i, all);
+  const csptHtml = c && c > 0
+    ? `<span class="tl-cspt ${c >= 10 ? 'red' : 'green'}">${num(c)}<span class="u">升/百公里</span></span>` : '';
+  const d = new Date(r.date);
+  const valid = !isNaN(d);
+  const year = valid ? `${d.getFullYear()}/` : '';
+  const md = valid ? `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}` : (r.date || '');
+  const remark = (r.remark || '').trim();
+  return `<div class="tl-item">
+    <span class="tl-icon">${PUMP_SVG}</span>
+    <div class="tl-card" data-id="${r.id}">
+      <div class="tl-top">
+        <div><span class="tl-date"><span class="year">${year}</span>${md}</span>${csptHtml}</div>
+        <div class="tl-odo">${num(r.odometer, 0)}<span class="u">公里</span><span class="tl-arrow">▲</span></div>
+      </div>
+      <div class="tl-row">
+        <span>${num(r.paid || r.amount, 2)} 元</span>
+        <span>${num(r.price)} 元/升</span>
+        <span class="liters">+${num(r.liters)} 升</span>
+      </div>
+      <div class="tl-bottom">
+        <span>${remark ? escapeHtml(remark) : '—'}</span>
+        <button class="tl-edit" data-edit="${r.id}" aria-label="编辑">${EDIT_SVG}</button>
+      </div>
+    </div>
+    ${(!c || c <= 0) ? '<div class="tl-hint">需要加满两次，或者油量灯亮后加油两次，才能算出油耗。</div>' : ''}
+  </div>`;
+}
+
 function renderRecords() {
-  const sorted = sortedRecords();
-  $('#recordCount').textContent = `${sorted.length} 条`;
+  const all = sortedRecords();
+  const shown = rangeRecords(DETAIL_PERIOD);
+  const idx = indexMap(all);
+  let fee = 0;
+  const cspts = [];
+  shown.forEach(r => {
+    fee += Number(r.paid || r.amount || 0);
+    const c = calcCspt(r, idx.get(r.id), all);
+    if (c && c > 0 && c < 40) cspts.push(c);
+  });
+  const odos = shown.map(r => Number(r.odometer) || 0).filter(v => v > 0);
+  $('#detailCarName').textContent = DATA.car.name || '我的车';
+  $('#detailTotalFee').textContent = num(fee, 0);
+  $('#detailAvgCspt').textContent = cspts.length ? num(cspts.reduce((a, b) => a + b, 0) / cspts.length) : '--';
+  $('#detailTotalKm').textContent = odos.length ? num(Math.max(...odos) - Math.min(...odos), 0) : '--';
+  $('#detailCount').textContent = shown.length;
+  $('#detailFilterLabel').textContent = PERIOD_LABELS[DETAIL_PERIOD];
+
   const el = $('#allRecords');
-  if (!sorted.length) {
+  if (!shown.length) {
     el.innerHTML = '<div class="empty">暂无加油记录</div>';
     return;
   }
-  el.innerHTML = sorted.map((r, i) => recordItemHtml(r, i, sorted, true)).join('');
+  el.innerHTML = shown.map((r, i) => detailTripHtml(r, i, all) + detailItemHtml(r, i, all)).join('');
 }
 
 // 油耗变化趋势：绿色折线 + 浅绿填充 + 绿色均值虚线 + 数据点标注
@@ -457,8 +528,11 @@ function updatePeriodLabels() {
   $$('[data-period-btn] .period-label').forEach(el => { el.textContent = PERIOD_LABELS[PERIOD]; });
 }
 
-function openPeriodModal() {
-  $$('.period-opt').forEach(b => b.classList.toggle('selected', b.dataset.period === PERIOD));
+let periodTarget = 'stats';
+function openPeriodModal(target = 'stats') {
+  periodTarget = target;
+  const cur = target === 'detail' ? DETAIL_PERIOD : PERIOD;
+  $$('.period-opt').forEach(b => b.classList.toggle('selected', b.dataset.period === cur));
   $('#periodModal').classList.remove('hidden');
 }
 
@@ -665,37 +739,50 @@ function bindEvents() {
   });
 
   // 统计范围切换（仿 APP：请选择 → 三个月/半年/一年/全部）
-  $$('[data-period-btn]').forEach(b => b.addEventListener('click', openPeriodModal));
+  $$('[data-period-btn]').forEach(b => b.addEventListener('click', () => openPeriodModal('stats')));
+  const detailFilterBtn = $('#detailFilterBtn');
+  if (detailFilterBtn) detailFilterBtn.addEventListener('click', () => openPeriodModal('detail'));
   $$('.period-opt').forEach(b => b.addEventListener('click', () => {
     $$('.period-opt').forEach(x => x.classList.remove('selected'));
     b.classList.add('selected');
   }));
   $('#periodConfirm').addEventListener('click', () => {
     const sel = $('.period-opt.selected');
-    PERIOD = sel ? sel.dataset.period : '1y';
-    updatePeriodLabels();
+    const val = sel ? sel.dataset.period : '1y';
     closeModal('periodModal');
-    renderOil();
-    renderFee();
-    toast('统计范围：' + PERIOD_LABELS[PERIOD]);
+    if (periodTarget === 'detail') {
+      DETAIL_PERIOD = val;
+      renderRecords();
+      toast('详单筛选：' + PERIOD_LABELS[DETAIL_PERIOD]);
+    } else {
+      PERIOD = val;
+      updatePeriodLabels();
+      renderOil();
+      renderFee();
+      toast('统计范围：' + PERIOD_LABELS[PERIOD]);
+    }
   });
 
+  // 详单页顶部按钮
   $('#viewAllBtn').addEventListener('click', () => switchPage('records'));
+  const detailBack = $('#detailBackBtn');
+  if (detailBack) detailBack.addEventListener('click', () => switchPage('oil'));
+  const detailCollapse = $('#detailCollapseBtn');
+  if (detailCollapse) detailCollapse.addEventListener('click', () => $('#detailSummary').classList.toggle('collapsed'));
+  const detailAdd = $('#detailAddBtn');
+  if (detailAdd) detailAdd.addEventListener('click', () => openRecordModal());
   // 车辆切换 / 详单 / 分享等入口
   const openCar = () => { renderCarSettings(); $('#carModal').classList.remove('hidden'); };
-  ['#carSwitchBtn', '#feeCarSwitchBtn', '#carSettingsBtn'].forEach(sel => {
+  ['#carSwitchBtn', '#feeCarSwitchBtn', '#carSettingsBtn', '#detailCarBtn'].forEach(sel => {
     const el = $(sel); if (el) el.addEventListener('click', openCar);
   });
-  ['#oilDetailBtn', '#feeDetailBtn'].forEach(sel => {
-    const el = $(sel); if (el) el.addEventListener('click', () => switchPage('records'));
-  });
+  const feeDetailBtn = $('#feeDetailBtn');
+  if (feeDetailBtn) feeDetailBtn.addEventListener('click', () => switchPage('records'));
   const shareEl = $('#shareBtn');
   if (shareEl) shareEl.addEventListener('click', () => {
     if (navigator.share) navigator.share({ title: '小猪油耗', url: location.href }).catch(()=>{});
     else { navigator.clipboard?.writeText(location.href); toast('链接已复制'); }
   });
-  const notifyEl = $('#notifyBtn');
-  if (notifyEl) notifyEl.addEventListener('click', () => toast('暂无新提醒'));
   $('#logoutBtn').addEventListener('click', doLogout);
   $('#exportBtn').addEventListener('click', exportData);
   $('#importBtn').addEventListener('click', () => $('#importFile').click());
@@ -728,7 +815,7 @@ function bindEvents() {
 
   // 点击记录项编辑
   document.addEventListener('click', e => {
-    const item = e.target.closest('.record-item');
+    const item = e.target.closest('.record-item, .tl-card');
     if (!item) return;
     const rec = DATA.records.find(r => r.id === item.dataset.id);
     if (rec) openRecordModal(rec);
