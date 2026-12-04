@@ -310,6 +310,28 @@
         <div><label>金额 (元)</label><input type="number" id="fAmount" step="0.01" min="0" placeholder="自动计算"></div>
         <div><label>实付 (元)</label><input type="number" id="fPaid" step="0.01" min="0" placeholder="同金额"></div>
       </div>
+      <div class="fill-warn hidden" id="fillWarn">如果不是正好加满油箱，请不要勾选"加满"。</div>
+      <div class="form-row">
+        <label>是否加满？ <span class="help-q" data-help="full">?</span></label>
+        <div class="choice-pair">
+          <button type="button" class="choice-btn" data-name="fullTank" data-value="true">加满</button>
+          <button type="button" class="choice-btn selected" data-name="fullTank" data-value="false">没加满</button>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>油量警告灯？ <span class="help-q" data-help="light">?</span></label>
+        <div class="choice-pair">
+          <button type="button" class="choice-btn" data-name="lightOn" data-value="true">油灯亮</button>
+          <button type="button" class="choice-btn selected" data-name="lightOn" data-value="false">没有亮</button>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>上次加油记录了吗？ <span class="help-q" data-help="prev">?</span></label>
+        <div class="choice-pair">
+          <button type="button" class="choice-btn" data-name="prevMissed" data-value="true">没记录</button>
+          <button type="button" class="choice-btn selected" data-name="prevMissed" data-value="false">记录了</button>
+        </div>
+      </div>
       <div class="form-row"><label>备注</label><input type="text" id="fRemark" placeholder="选填，如加油站"></div>
       <div class="calc-preview" id="calcPreview">填完加油量和单价后自动计算</div>
       <div class="modal-actions">
