@@ -809,7 +809,10 @@ function bindEvents() {
   const detailBack = $('#detailBackBtn');
   if (detailBack) detailBack.addEventListener('click', () => switchPage('oil'));
   const detailCollapse = $('#detailCollapseBtn');
-  if (detailCollapse) detailCollapse.addEventListener('click', () => $('#detailSumGrid').classList.toggle('collapsed'));
+  if (detailCollapse) detailCollapse.addEventListener('click', () => {
+    $('#detailSumGrid').classList.toggle('collapsed');
+    detailCollapse.classList.toggle('collapsed');
+  });
   const detailAdd = $('#detailAddBtn');
   if (detailAdd) detailAdd.addEventListener('click', () => openRecordModal());
   // 车辆切换 / 详单 / 分享等入口
