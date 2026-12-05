@@ -264,8 +264,11 @@ body {
   background: #fff; border: 1px solid #e6e8eb; border-radius: 7px;
   padding: 13px 14px 11px; box-shadow: 0 1px 3px rgba(0,0,0,.025);
 }
-.tl-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 11px; }
+.tl-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 11px; }
 .tl-top > div { display: flex; align-items: center; }
+.tl-top > div:first-child { justify-content: flex-start; }
+.tl-top > div:last-child { justify-content: flex-end; }
+.tl-top > .tl-cspt { justify-self: center; }
 .tl-date { font-size: 18px; font-weight: 700; letter-spacing: .2px; }
 .tl-date .year { font-size: 12px; color: #999; font-weight: 400; margin-right: 2px; }
 .tl-cspt { display: inline-flex; align-items: center; vertical-align: middle; font-size: 18px; font-weight: 700; margin-left: 8px; white-space: nowrap; }
